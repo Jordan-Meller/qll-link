@@ -1,70 +1,189 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<title>Standing by</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Standby">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F0ECE2">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Standby</title>
 <style>
-  :root { --bg:#0a0a0c; --card:#16161a; --line:#26262c; --text:#f4f4f6; --dim:#8b8b95;
-          --live:#21d666; --warn:#ff9f0a; --stop:#ff453a; color-scheme: dark; }
-  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  body { margin:0; background:var(--bg); color:var(--text);
-    font:16px/1.4 -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    padding:max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
-    min-height:100dvh; display:flex; flex-direction:column; gap:14px; overscroll-behavior:none; }
-  .banner { border-radius:22px; padding:30px 20px; text-align:center; background:var(--card);
-            transition:background .12s linear; }
-  .banner.live { background:var(--live); }
-  .banner h1 { margin:0; font-size:34px; font-weight:800; letter-spacing:-.5px; }
-  .banner p { margin:6px 0 0; font-size:15px; font-weight:500; opacity:.72; }
-  .banner.live h1, .banner.live p { color:#04210f; }
-  .row { display:flex; align-items:center; gap:8px; font-size:15px; color:var(--dim); }
-  .dot { width:10px; height:10px; border-radius:50%; background:var(--warn); flex:none; }
-  .dot.ok { background:var(--live); }
-  .object { background:var(--card); border-radius:20px; padding:22px 16px; text-align:center; }
-  .object .label { font-size:12px; font-weight:700; letter-spacing:1.6px; color:var(--dim); }
-  .object .value { font-size:46px; font-weight:700; margin-top:6px; word-break:break-word; line-height:1.1; }
-  .object .value.empty { color:#3a3a42; }
-  textarea { width:100%; background:var(--card); color:var(--text); border:1px solid var(--line);
-             border-radius:16px; padding:12px; font:inherit; resize:none; min-height:110px; }
-  button { font:inherit; border:0; width:100%; }
-  .ready { height:74px; border-radius:18px; background:var(--live); color:#04210f; font-size:22px; font-weight:800; }
-  .ready[disabled] { background:#1b6b3c; color:#7fd3a2; }
-  .abort { height:54px; border-radius:16px; margin-top:12px; background:rgba(255,159,10,.14);
-           color:var(--warn); font-size:17px; font-weight:600; }
-  .slot { margin-top:auto; }
-  .slider { position:relative; height:64px; border-radius:999px; overflow:hidden;
-            background:rgba(255,69,58,.14); border:1px solid rgba(255,69,58,.42); touch-action:none; }
-  .slider span { position:absolute; inset:0; display:grid; place-items:center; color:var(--stop);
-                 font-weight:700; pointer-events:none; }
-  .knob { position:absolute; top:1px; left:1px; width:62px; height:60px; border-radius:50%;
-          background:var(--stop); display:grid; place-items:center; color:#fff; font-size:24px; }
-  .idle { text-align:center; color:var(--dim); padding:26px 0; font-size:19px; font-weight:600; }
+  :root {
+    --paper:#F0ECE2; --inset:#E7E2D5; --rule:#CFC7B6;
+    --ink:#1C1814; --ink2:#6E675C; --ink3:#9A9284; --signal:#B23A28;
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px;
+    --gutter:22px;
+    --display: -apple-system-headline, -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+    --text: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: light;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--paper); }
+  body {
+    margin:0; min-height:100dvh; background:var(--paper); color:var(--ink);
+    font:17px/1.45 var(--text); -webkit-text-size-adjust:100%;
+    padding:max(var(--s3), env(safe-area-inset-top)) var(--gutter) max(var(--s4), env(safe-area-inset-bottom));
+    display:flex; flex-direction:column; overscroll-behavior:none;
+    transition:background-color .12s linear, color .12s linear;
+  }
+  /* He can hear you. The sheet flips to ink, every token with it. */
+  body.live { --paper:#1C1814; --inset:#2A251F; --rule:#4A433A; --ink:#F0ECE2; --ink2:#C9C1B2; --ink3:#8F877A; --signal:#E0634E; }
+  html:has(body.live) { background:#1C1814; }
+
+  header { display:flex; align-items:baseline; justify-content:space-between; gap:var(--s3);
+           padding:var(--s2) 0 var(--s3); border-bottom:2px solid var(--ink); }
+  .mast { font:800 22px/1 var(--display); font-stretch:condensed; letter-spacing:.6px; text-transform:uppercase; }
+  .who  { font:600 12px/1 var(--mono); letter-spacing:1px; text-transform:uppercase; color:var(--ink2);
+          overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  .status { padding:var(--s6) 0 var(--s5); }
+  .status h1 { margin:0; font:800 40px/1.02 var(--display); font-stretch:condensed; letter-spacing:.4px;
+               text-transform:uppercase; text-wrap:balance; }
+  .status h1.alert { color:var(--signal); }
+  .status p { margin:var(--s3) 0 0; color:var(--ink2); max-width:34em; text-wrap:pretty; }
+
+  .label { font:600 12px/1 var(--mono); letter-spacing:1.4px; text-transform:uppercase; color:var(--ink3); }
+  .field { border-top:1px solid var(--rule); padding:var(--s4) 0; }
+
+  ol.steps { list-style:none; margin:0; padding:0; counter-reset:step; }
+  ol.steps li { counter-increment:step; display:grid; grid-template-columns:28px 1fr; gap:var(--s3);
+                border-top:1px solid var(--rule); padding:var(--s4) 0; }
+  ol.steps li::before { content:counter(step); font:700 13px/1.6 var(--mono); color:var(--ink3); }
+  ol.steps li.done { color:var(--ink3); }
+  ol.steps li.done::before { content:"\2713"; }
+  ol.steps b { font-weight:650; }
+  .glyph { display:inline-block; width:15px; height:18px; vertical-align:-3px; margin:0 2px; }
+
+  button { font:inherit; color:inherit; border:0; background:none; padding:0; cursor:pointer; }
+  button:focus-visible, textarea:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  .primary { width:100%; min-height:56px; background:var(--ink); color:var(--paper);
+             font:800 17px/1 var(--display); font-stretch:condensed; letter-spacing:1.2px; text-transform:uppercase; }
+  .primary:active { opacity:.82; }
+  .primary[disabled] { opacity:.45; }
+  .quiet { min-height:44px; font:600 13px/1 var(--mono); letter-spacing:.6px; text-transform:uppercase;
+           color:var(--ink2); text-decoration:underline; text-underline-offset:4px; }
+  .note { margin:var(--s3) 0 0; font-size:15px; color:var(--ink2); min-height:1.45em; }
+  .note.alert { color:var(--signal); }
+
+  .object .value { font:700 44px/1.08 var(--display); letter-spacing:-.5px; margin-top:var(--s2); word-break:break-word; }
+  .object .value.empty { font:500 17px/1.45 var(--text); color:var(--ink3); margin-top:var(--s3); }
+
+  .verdict { display:grid; grid-template-columns:1fr 1fr; gap:var(--s3); margin-top:var(--s3); }
+  .verdict button { min-height:76px; border:2px solid var(--ink); font:800 22px/1 var(--display);
+                    font-stretch:condensed; letter-spacing:.8px; text-transform:uppercase; }
+  .verdict button.out { border-color:var(--signal); color:var(--signal); }
+  .verdict button[aria-pressed="true"] { background:var(--ink); color:var(--paper); }
+  .verdict button.out[aria-pressed="true"] { background:var(--signal); color:var(--paper); }
+  .verdict button:active { opacity:.8; }
+  .seen { display:flex; align-items:flex-start; gap:var(--s2); margin-top:var(--s3); font-size:15px; color:var(--ink2); }
+  .seen i { width:8px; height:8px; margin-top:.5em; border-radius:50%; flex:none; background:transparent; box-shadow:inset 0 0 0 1px var(--ink3); }
+  .seen i.in  { background:#30D158; box-shadow:none; }
+  .seen i.out { background:#FF4245; box-shadow:none; }
+
+  textarea { display:block; width:100%; min-height:112px; margin-top:var(--s3); padding:var(--s3);
+             background:var(--inset); color:var(--ink); border:0; border-radius:0; resize:vertical;
+             font:16px/1.45 var(--text); }
+  textarea::placeholder { color:var(--ink3); }
+
+  .drop { margin-top:auto; padding-top:var(--s5); }
+  .slider { position:relative; height:60px; border:2px solid var(--signal); touch-action:none; user-select:none; -webkit-user-select:none; }
+  .slider span { position:absolute; inset:0; display:grid; place-items:center; padding-left:56px;
+                 font:700 13px/1 var(--mono); letter-spacing:1.2px; text-transform:uppercase; color:var(--signal); pointer-events:none; }
+  .knob { position:absolute; top:2px; left:2px; width:52px; height:52px; background:var(--signal); color:var(--paper);
+          display:grid; place-items:center; font:700 22px/1 var(--text); }
+
+  footer { display:flex; align-items:center; gap:var(--s2); padding-top:var(--s5);
+           font:600 11px/1 var(--mono); letter-spacing:1px; text-transform:uppercase; color:var(--ink3); }
+  footer i { width:6px; height:6px; background:var(--ink3); flex:none; }
+  footer.bad, footer.bad i { color:var(--signal); background:none; }
+  footer.bad i { background:var(--signal); }
+
   .hidden { display:none !important; }
+  @media (prefers-reduced-motion: reduce) { body { transition:none; } }
 </style>
 </head><body>
-  <div class="banner" id="banner">
-    <h1 id="state">Standing by</h1>
-    <p id="sub">Keep this page open</p>
-  </div>
-  <div class="row"><span class="dot" id="health"></span><span id="healthText">Connecting…</span></div>
-  <div id="idle" class="idle">Waiting for a call</div>
-  <div id="live" class="hidden">
-    <div class="object"><div class="label">OBJECT</div><div class="value empty" id="object">—</div></div>
-    <div style="margin-top:14px">
-      <button class="ready" id="ready">Ready</button>
-      <button class="abort" id="abort">Soft abort</button>
+  <header>
+    <div class="mast">Standby</div>
+    <div class="who" id="who"></div>
+  </header>
+
+  <section class="status" aria-live="polite">
+    <h1 id="headline">One moment</h1>
+    <p id="sentence">Checking your link.</p>
+  </section>
+
+  <!-- Setup: call alerts are not on yet. -->
+  <section id="setup" class="hidden">
+    <ol class="steps">
+      <li id="stepHome"><div>
+        In Safari, tap Share
+        <svg class="glyph" viewBox="0 0 15 18" aria-hidden="true"><path d="M7.5 1v10M4 4.5 7.5 1 11 4.5M3.5 7.5H1.5v9.5h12V7.5h-2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>,
+        then <b>Add to Home Screen</b>. Open <b>Standby</b> from your Home Screen and carry on there.
+      </div></li>
+      <li id="stepAlerts"><div>
+        Tap below, then allow alerts when your phone asks.
+        <div style="margin-top:var(--s4)"><button class="primary" id="enable">Turn on call alerts</button></div>
+        <p class="note" id="enableNote"></p>
+      </div></li>
+    </ol>
+  </section>
+
+  <!-- On a call. -->
+  <section id="call" class="hidden">
+    <div class="field">
+      <div class="label">How did he take it?</div>
+      <div class="verdict">
+        <button class="in" id="in" aria-pressed="false">He's in</button>
+        <button class="out" id="out" aria-pressed="false">He's out</button>
+      </div>
+      <div class="seen"><i id="seenDot"></i><span id="seenText">The performer sees no dot yet.</span></div>
+    </div>
+    <div class="field object">
+      <div class="label">Object</div>
+      <div class="value empty" id="object">Not sent yet.</div>
+    </div>
+  </section>
+
+  <section id="notes" class="field hidden">
+    <label class="label" for="crib">Your notes</label>
+    <textarea id="crib" placeholder="What to say to him. Saved as you type."></textarea>
+  </section>
+
+  <section id="ready" class="hidden">
+    <div class="field">
+      <button class="quiet" id="test">Send me a test alert</button>
+      <p class="note" id="testNote"></p>
+    </div>
+  </section>
+
+  <div class="drop hidden" id="drop">
+    <div class="slider" id="slider" role="slider" aria-label="Slide to end the call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span id="sliderLabel">Slide to end the call</span><div class="knob" id="knob" aria-hidden="true">&times;</div>
     </div>
   </div>
-  <textarea id="crib" placeholder="Your notes. Saved automatically."></textarea>
-  <div class="slot hidden" id="slot">
-    <div class="slider" id="slider"><span id="sliderLabel">Slide to drop</span><div class="knob" id="knob">✕</div></div>
-  </div>
+
+  <footer id="health"><i></i><span id="healthText">Connecting</span></footer>
+
 <script>
 const API = "https://jcchzfdjkvstsotoyyer.supabase.co/functions/v1";
-const TOKEN = new URLSearchParams(location.search).get("t") || location.hash.slice(1);
+// From the URL first. Kept as a fallback, in case a Home Screen copy ever
+// opens without its query string.
+const TOKEN = (() => {
+  const t = new URLSearchParams(location.search).get("t") || location.hash.slice(1);
+  try { if (t) localStorage.setItem("paf.t", t); return t || localStorage.getItem("paf.t"); } catch (e) { return t; }
+})();
 const $ = (id) => document.getElementById(id);
-let sessionId = null, dropping = false, cribTimer = null, misses = 0, cribTouched = false;
+const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const STANDALONE = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const CAN_PUSH = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+let last = null, sessionId = null, dropping = false, cribTimer = null, cribTouched = false;
+let misses = 0, pendingOutcome = null, pendingUntil = 0, vapid = "";
 
 async function post(fn, body) {
   const res = await fetch(API + "/" + fn, {
@@ -75,69 +194,198 @@ async function post(fn, body) {
   return res.json();
 }
 
+function show(id, on) { $(id).classList.toggle("hidden", !on); }
+function say(head, sentence, alert) {
+  $("headline").textContent = head;
+  $("headline").classList.toggle("alert", !!alert);
+  $("sentence").textContent = sentence;
+}
+
+// ---- Rendering ----
+
 function render(s) {
-  const audible = s.audio_state === "briefing" && s.status === "connected";
-  $("banner").classList.toggle("live", audible);
-  $("state").textContent = audible ? "HE CAN HEAR YOU" : (s.session ? "MUTED" : "Standing by");
-  $("sub").textContent = audible ? "Brief him now" : (s.session ? "Nobody hears you" : "Keep this page open");
-  $("idle").classList.toggle("hidden", !!s.session);
-  $("live").classList.toggle("hidden", !s.session);
-  $("slot").classList.toggle("hidden", !s.session);
-  const obj = $("object");
-  obj.textContent = s.object || "—";
-  obj.classList.toggle("empty", !s.object);
-  $("ready").disabled = !!s.ready;
-  $("ready").textContent = s.ready ? "Ready sent" : "Ready";
-  if (!cribTouched && s.crib && $("crib").value !== s.crib) $("crib").value = s.crib;
+  last = s;
+  vapid = s.vapid_public_key || vapid;
+  $("who").textContent = s.name || "";
+  if (!cribTouched && typeof s.crib === "string" && $("crib").value !== s.crib) $("crib").value = s.crib;
+
   if (s.session_id !== sessionId) {
-    sessionId = s.session_id; dropping = false; resetKnob();
-    $("sliderLabel").textContent = "Slide to drop";
+    sessionId = s.session_id; dropping = false; pendingOutcome = null; resetKnob();
+    $("sliderLabel").textContent = "Slide to end the call";
+  }
+
+  const onCall = !!s.session;
+  const live = onCall && s.status === "connected" && s.audio_state === "briefing";
+  document.body.classList.toggle("live", live);
+  show("call", onCall && s.status === "connected");
+  show("drop", onCall);
+  show("notes", true);
+  show("setup", !onCall && !s.push_ready);
+  show("ready", !onCall && !!s.push_ready && CAN_PUSH);
+
+  if (onCall) return renderCall(s, live);
+  if (!s.push_ready) return renderSetup();
+  if (s.will_be_used === false) {
+    say("Not tonight", "Someone else is on duty, so the call will not come to you. Alerts are on in case that changes.");
+  } else {
+    say("You're set", "Put your phone away. When the performer is about to call, you'll get an alert. Answer the call and stay quiet until it says he can hear you.");
   }
 }
 
-function health(ok, text) { $("health").classList.toggle("ok", ok); $("healthText").textContent = text; }
+function renderCall(s, live) {
+  if (s.status === "pending") say("Answer your phone", "It's ringing now. Once you pick up, nobody can hear you.");
+  else if (s.status === "ringing") say("You're on, muted", "His phone is ringing. Nobody can hear you yet.");
+  else if (live) say("He can hear you", "Only him. The room can't. Brief him, then tell the performer how it went.");
+  else say("Muted", "Nobody can hear you. The performer is talking to him.");
+
+  const obj = $("object");
+  obj.textContent = s.object || "Not sent yet.";
+  obj.classList.toggle("empty", !s.object);
+
+  // A tap shows at once; the poll catches up a beat later. Until it has, the
+  // tap wins, or the buttons would flicker back for one poll.
+  let outcome = s.outcome;
+  if (pendingOutcome && Date.now() < pendingUntil) outcome = pendingOutcome;
+  renderOutcome(outcome);
+}
+
+function renderOutcome(outcome) {
+  $("in").setAttribute("aria-pressed", String(outcome === "in"));
+  $("out").setAttribute("aria-pressed", String(outcome === "out"));
+  $("seenDot").className = outcome || "";
+  $("seenText").textContent = outcome === "in" ? "The performer sees a green dot: safe to unmute."
+    : outcome === "out" ? "The performer sees a red dot: he'll wind the call down."
+    : "The performer sees no dot yet.";
+}
+
+async function renderSetup() {
+  say("Not set up yet", "Turn on call alerts, so you know when a call is coming without keeping this page open.", true);
+  const needsHome = IOS && !STANDALONE;
+  $("stepHome").classList.toggle("hidden", !IOS);
+  $("stepHome").classList.toggle("done", IOS && STANDALONE);
+  $("enable").disabled = needsHome;
+  if (needsHome) {
+    $("enableNote").textContent = "Do step 1 first. On iPhone, alerts only work from the Home Screen.";
+  } else if (!CAN_PUSH) {
+    $("enable").disabled = true;
+    $("enableNote").textContent = "This browser can't do alerts. Open the link in Safari on an iPhone, or Chrome on Android.";
+  } else if (Notification.permission === "denied") {
+    $("enableNote").textContent = IOS
+      ? "Alerts are blocked. Open Settings, then Notifications, then Standby, and allow them."
+      : "Alerts are blocked for this site. Allow them in the browser's site settings, then reload.";
+  } else if (!$("enableNote").classList.contains("alert")) {
+    $("enableNote").textContent = "";
+  }
+}
+
+function health(ok, text) { $("health").classList.toggle("bad", !ok); $("healthText").textContent = text; }
+
+// ---- Polling ----
 
 async function poll() {
   try {
     const s = await post("confederate_state");
     misses = 0;
-    // Honest about whether a dial would actually ring THIS phone. It used to
-    // say "on duty" unconditionally, which was untrue for anyone standing by
-    // while a different confederate was rostered.
-    health(true, s.session ? "On a call"
-      : (s.will_be_used === false
-          ? "Connected — someone else is on duty"
-          : "Connected and ready"));
+    health(true, s.session ? "On a call" : "Connected");
     render(s);
   } catch (e) {
     // Two misses before saying anything: one dropped poll on a phone network
     // is normal, and flashing a warning every time is just noise.
-    if (++misses > 2) health(false, e.message === "403" ? "This link is no longer active" : "Reconnecting…");
+    if (e.message === "403") return revoked();
+    if (++misses > 2) health(false, "Reconnecting");
   }
-  setTimeout(poll, 700);
+  // Fast on a call, where a tap has to show; gentle otherwise.
+  setTimeout(poll, last && last.session ? 700 : 3000);
 }
 
-$("ready").onclick = async () => {
-  $("ready").disabled = true;
+function revoked() {
+  say("Link not active", "The performer has turned this link off. Ask them for a new one.", true);
+  ["setup", "call", "notes", "ready", "drop"].forEach((id) => show(id, false));
+  health(false, "Not connected");
+}
+
+// ---- Call alerts ----
+
+function keyBytes(b64) {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
+  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+async function subscribe() {
+  const reg = await navigator.serviceWorker.register("sw.js");
+  await navigator.serviceWorker.ready;
+  const sub = (await reg.pushManager.getSubscription())
+    || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapid) });
+  await post("confederate_subscribe", { subscription: sub.toJSON() });
+}
+
+$("enable").onclick = async () => {
+  const note = $("enableNote");
+  note.classList.remove("alert");
+  $("enable").disabled = true;
+  note.textContent = "Turning on…";
+  try {
+    // Asked here, on the tap, and nowhere else: iOS refuses a permission
+    // prompt that does not come from a user gesture.
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") throw new Error("denied");
+    if (!vapid) throw new Error("no_key");
+    await subscribe();
+    note.textContent = "";
+    if (last) { last.push_ready = true; render(last); }
+  } catch (e) {
+    note.classList.add("alert");
+    note.textContent = e.message === "denied"
+      ? "Alerts weren't allowed. Allow them when asked, or turn them on in Settings."
+      : "Couldn't turn alerts on. Check your connection and tap again.";
+    $("enable").disabled = false;
+  }
+};
+
+$("test").onclick = async () => {
+  $("testNote").textContent = "Sending…";
+  try {
+    const r = await post("confederate_subscribe", { test: true });
+    $("testNote").textContent = r.sent > 0 ? "Sent. It should arrive in a few seconds." : "It didn't go through. Turn alerts on again.";
+    if (!r.sent && last) { last.push_ready = false; render(last); }
+  } catch (e) {
+    $("testNote").textContent = "Couldn't send. Check your connection and tap again.";
+  }
+};
+
+// ---- He's in / He's out ----
+
+async function verdict(outcome) {
   if (navigator.vibrate) navigator.vibrate(30);
-  try { await post("confederate_action", { action: "ready" }); } catch (e) { $("ready").disabled = false; }
-};
-$("abort").onclick = async () => {
-  if (navigator.vibrate) navigator.vibrate([20, 60, 20]);
-  try { await post("confederate_action", { action: "abort_soft" }); } catch (e) {}
-};
+  const before = last && last.outcome;
+  pendingOutcome = outcome; pendingUntil = Date.now() + 3000;
+  renderOutcome(outcome);
+  try {
+    await post("confederate_action", { action: outcome });
+    if (last) last.outcome = outcome;
+  } catch (e) {
+    pendingOutcome = null;
+    renderOutcome(before);
+    $("seenText").textContent = "That didn't send. Tap again.";
+  }
+}
+$("in").onclick = () => verdict("in");
+$("out").onclick = () => verdict("out");
+
 $("crib").oninput = () => {
   cribTouched = true;
   clearTimeout(cribTimer);
   cribTimer = setTimeout(() => post("confederate_action", { action: "crib", crib: $("crib").value }).catch(() => {}), 800);
 };
 
+// ---- Slide to end ----
 // Slide, never a tap: he is holding the phone and gesturing while he talks,
 // and an accidental tap mid-briefing would end the routine.
 const slider = $("slider"), knob = $("knob");
 let dragging = false, startX = 0, offset = 0;
-function resetKnob() { offset = 0; knob.style.transform = "translateX(0)"; }
-function travel() { return slider.clientWidth - knob.clientWidth - 2; }
+function resetKnob() { offset = 0; knob.style.transform = "translateX(0)"; slider.setAttribute("aria-valuenow", "0"); }
+function travel() { return slider.clientWidth - knob.clientWidth - 4; }
 knob.addEventListener("pointerdown", (e) => {
   if (dropping) return;
   dragging = true; startX = e.clientX; knob.setPointerCapture(e.pointerId);
@@ -147,29 +395,40 @@ knob.addEventListener("pointermove", (e) => {
   offset = Math.max(0, Math.min(travel(), e.clientX - startX));
   knob.style.transform = "translateX(" + offset + "px)";
 });
-knob.addEventListener("pointerup", async () => {
+async function release() {
   if (!dragging) return;
   dragging = false;
   if (offset >= travel() * 0.75) {
     dropping = true;
     knob.style.transform = "translateX(" + travel() + "px)";
-    $("sliderLabel").textContent = "Dropping…";
+    slider.setAttribute("aria-valuenow", "100");
+    $("sliderLabel").textContent = "Ending the call";
     if (navigator.vibrate) navigator.vibrate(120);
     try { await post("confederate_action", { action: "drop" }); } catch (e) {}
   } else {
-    knob.style.transition = "transform .2s"; resetKnob();
+    knob.style.transition = "transform .2s ease-out"; resetKnob();
     setTimeout(() => knob.style.transition = "", 220);
   }
-});
+}
+knob.addEventListener("pointerup", release);
+knob.addEventListener("pointercancel", release);
+
+// ---- Start ----
 
 if (!TOKEN) {
-  $("state").textContent = "No link";
-  $("sub").textContent = "Ask the performer to send you the link again";
+  say("Link incomplete", "This link is missing its code. Ask the performer to send it again.", true);
   health(false, "Not connected");
 } else {
+  // Keep a working subscription fresh. A phone that already said yes is
+  // re-registered quietly on every visit, which also brings back a
+  // subscription the server dropped.
+  if (CAN_PUSH && Notification.permission === "granted" && (!IOS || STANDALONE)) {
+    post("confederate_state").then((s) => { vapid = s.vapid_public_key; return vapid && subscribe(); }).catch(() => {});
+  }
   if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
+    if (document.hidden) return;
+    if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
   });
   poll();
 }
