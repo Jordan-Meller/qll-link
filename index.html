@@ -172,13 +172,23 @@ let last = null, sessionId = null, vapid = "", misses = 0;
 // that left before the tap landed cannot flash the button back.
 let sentInFor = null, ending = false;
 
-async function post(fn, body) {
-  const res = await fetch(API + "/" + fn, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(Object.assign({ token: TOKEN }, body || {})),
-  });
-  if (!res.ok) throw new Error(String(res.status));
-  return res.json();
+// Every request has a deadline. On a phone network one can hang for a minute
+// without failing, and the next poll is only sent once this one settles: the
+// page would sit on "muted" through the whole of a briefing.
+async function post(fn, body, ms) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), ms || 6000);
+  try {
+    const res = await fetch(API + "/" + fn, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ token: TOKEN }, body || {})),
+      signal: ctl.signal,
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 // Writes only on a change, so a poll that brings nothing new touches nothing.
@@ -271,7 +281,16 @@ async function poll() {
     if (e.message === "403") return revoked();
     // Two misses before saying anything: one dropped poll on a phone network
     // is normal, and flashing a warning every time is just noise.
-    if (++misses > 2) health(false, "Reconnecting");
+    if (++misses > 2) {
+      health(false, "Reconnecting");
+      // Never answered at all: say so. Without this the page stayed blank
+      // under its masthead for as long as the connection was down.
+      if (document.body.classList.contains("booting")) {
+        document.body.classList.remove("booting");
+        only();
+        say("Can't connect", "Check your signal. This page keeps trying on its own.", true);
+      }
+    }
   }
   // Fast on a call, where a tap has to show; gentle otherwise.
   setTimeout(poll, last && last.session ? 700 : 3000);
@@ -297,7 +316,7 @@ async function subscribe() {
   await navigator.serviceWorker.ready;
   const sub = (await reg.pushManager.getSubscription())
     || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapid) });
-  await post("confederate_subscribe", { subscription: sub.toJSON() });
+  await post("confederate_subscribe", { subscription: sub.toJSON() }, 12000);
 }
 
 $("enable").onclick = async () => {
@@ -326,7 +345,7 @@ $("enable").onclick = async () => {
 $("testBtn").onclick = async () => {
   text("testNote", "Sending…");
   try {
-    const r = await post("confederate_subscribe", { test: true });
+    const r = await post("confederate_subscribe", { test: true }, 15000);
     text("testNote", r.sent > 0 ? "Sent. It should arrive in a few seconds." : "It didn't go through. Turn alerts on again.");
     if (!r.sent && last) { last.push_ready = false; render(last); }
   } catch (e) {
@@ -344,7 +363,7 @@ $("in").onclick = async () => {
   sentInFor = forSession;
   render(last);
   try {
-    await post("confederate_action", { action: "in" });
+    await post("confederate_action", { action: "in" }, 10000);
   } catch (e) {
     if (sessionId !== forSession) return;
     sentInFor = null;
@@ -382,7 +401,7 @@ async function release() {
     slider.setAttribute("aria-valuenow", "100");
     text("sliderLabel", "Ending the call");
     if (navigator.vibrate) navigator.vibrate(120);
-    try { await post("confederate_action", { action: "drop" }); }
+    try { await post("confederate_action", { action: "drop" }, 20000); }
     catch (e) { ending = false; resetKnob(); text("sliderLabel", e.message === "409" ? "Too late to end it" : "Didn't go through: slide again"); }
   } else {
     knob.style.transition = "transform .2s ease-out"; resetKnob();
