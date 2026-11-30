@@ -143,6 +143,7 @@
   <section id="test" class="field hidden">
     <button class="quiet" id="testBtn">Send me a test alert</button>
     <p class="note" id="testNote"></p>
+    <button class="quiet hidden" id="resetBtn">Didn't arrive? Reset alerts</button>
   </section>
 
   <div class="drop hidden" id="drop">
@@ -165,6 +166,9 @@ const $ = (id) => document.getElementById(id);
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const STANDALONE = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const CAN_PUSH = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+// Alerts can be turned on from here: on an iPhone, only from the Home Screen copy.
+const PUSH_HERE = CAN_PUSH && (!IOS || STANDALONE);
+let mine = null;
 const SLIDER_LABEL = "He's out: end the call";
 
 let last = null, sessionId = null, vapid = "", misses = 0;
@@ -212,6 +216,8 @@ function render(s) {
 
   if (s.session_id !== sessionId) {
     sessionId = s.session_id; ending = false; resetKnob(); text("sliderLabel", SLIDER_LABEL);
+    // A test alert's leftovers do not belong on the far side of a call.
+    text("testNote", ""); show("resetBtn", false);
   }
 
   const inSent = s.outcome === "in" || (sentInFor && sentInFor === s.session_id);
@@ -228,9 +234,20 @@ function render(s) {
   obj.classList.toggle("empty", !s.object);
 
   if (!s.session) {
-    if (!s.push_ready) { only("setup"); return renderSetup(); }
-    only("objectField", ...(CAN_PUSH ? ["test"] : []));
-    return say("You're on tonight", "Put your phone away. You'll get an alert when the call is coming. Answer it and stay quiet until this says he can hear you.");
+    // On a device that can take alerts, what counts is whether THIS one has
+    // them on. The server only knows that some phone once did, and that
+    // phone may be another one, or a Home Screen copy since deleted: this
+    // page then said "You're on tonight" with no way to turn alerts on here,
+    // and its test alert went to the other phone.
+    //
+    // Both have to agree. The server drops a subscription the push service
+    // has refused, and this device still holding it is not alerts being on.
+    const ready = PUSH_HERE && mine !== null ? (mine && s.push_ready) : s.push_ready;
+    if (!ready) { only("setup"); return renderSetup(s.push_ready); }
+    only("objectField", ...(PUSH_HERE ? ["test"] : []));
+    return say("You're on tonight", "Put your phone away. You'll get an alert when the call is coming. Answer it and stay quiet until this says he can hear you."
+      // In a Safari tab an iPhone cannot say whether its alerts are on.
+      + (IOS && !STANDALONE ? " To check your alerts, open Standby from your Home Screen." : ""));
   }
 
   if (live && !inSent && s.can_act) {
@@ -245,8 +262,9 @@ function render(s) {
   return say("Muted", "Nobody can hear you. When the performer mutes, the father will hear only you.");
 }
 
-function renderSetup() {
-  say("Not set up yet", "Turn on call alerts, so you know when a call is coming without keeping this page open.", true);
+function renderSetup(elsewhere) {
+  say(elsewhere ? "Not set up on this device" : "Not set up yet",
+      "Turn on call alerts, so you know when a call is coming without keeping this page open.", true);
   const needsHome = IOS && !STANDALONE;
   show("stepHome", IOS);
   $("stepHome").classList.toggle("done", IOS && STANDALONE);
@@ -258,11 +276,18 @@ function renderSetup() {
   } else if (!CAN_PUSH) {
     $("enable").disabled = true;
     text("enableNote", "This browser can't do alerts. Open the link in Safari on an iPhone, or Chrome on Android.");
+  } else if (enabling) {
+    // Mid-tap: the handler owns the button and its note until it is done.
   } else if (Notification.permission === "denied") {
+    $("enable").disabled = false;
     text("enableNote", IOS
       ? "Alerts are blocked. Open Settings, then Notifications, then Standby, and allow them."
       : "Alerts are blocked for this site. Allow them in the browser's site settings, then reload.");
   } else {
+    // Live again every time this is shown: it is shown again whenever the
+    // server loses the subscription, and a button left disabled by the last
+    // successful tap was a dead end.
+    $("enable").disabled = false;
     text("enableNote", "");
   }
 }
@@ -305,21 +330,49 @@ function revoked() {
 
 // ---- Call alerts ----
 
+let enabling = false, testing = false;
+
+// The browser's own push calls have no deadline, and one that hangs would
+// leave "Sending…" up for good.
+function within(ms, promise) {
+  return Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
+}
+
 function keyBytes(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
   const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-async function subscribe() {
+// With fresh set, the old subscription is thrown away first. One that has
+// gone stale is still accepted by the push service and never arrives, and
+// nothing else on the page can replace it.
+async function subscribe(fresh) {
   const reg = await navigator.serviceWorker.register("sw.js");
   await navigator.serviceWorker.ready;
-  const sub = (await reg.pushManager.getSubscription())
-    || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapid) });
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && fresh) { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(vapid) });
   await post("confederate_subscribe", { subscription: sub.toJSON() }, 12000);
+  mine = true;
+}
+
+// Whether this device itself has alerts on. Null until it has been looked at.
+async function checkMine() {
+  if (!PUSH_HERE) return;
+  try {
+    if (Notification.permission !== "granted") { mine = false; }
+    else {
+      const reg = await navigator.serviceWorker.getRegistration();
+      mine = !!(reg && await reg.pushManager.getSubscription());
+    }
+  } catch (e) { mine = false; }
+  if (last) render(last);
 }
 
 $("enable").onclick = async () => {
+  if (enabling) return;
+  enabling = true;
   const note = $("enableNote");
   note.classList.remove("alert");
   $("enable").disabled = true;
@@ -330,28 +383,54 @@ $("enable").onclick = async () => {
     const permission = await Notification.requestPermission();
     if (permission !== "granted") throw new Error("denied");
     if (!vapid) throw new Error("no_key");
-    await subscribe();
+    // Always a new subscription. This button is only ever on screen when
+    // there is none, or when the one there is has been refused or lost;
+    // posting that same one again would fail the same way.
+    await within(25000, subscribe(true));
     text("enableNote", "");
-    if (last) { last.push_ready = true; render(last); }
+    if (last) last.push_ready = true;
   } catch (e) {
     note.classList.add("alert");
     text("enableNote", e.message === "denied"
       ? "Alerts weren't allowed. Allow them when asked, or turn them on in Settings."
       : "Couldn't turn alerts on. Check your connection and tap again.");
+  } finally {
+    enabling = false;
     $("enable").disabled = false;
+    if (last) render(last);
+    // What the device says now, whichever way that went.
+    checkMine();
   }
 };
 
-$("testBtn").onclick = async () => {
-  text("testNote", "Sending…");
+async function sendTest(fresh) {
+  if (testing) return;
+  testing = true;
+  text("testNote", fresh ? "Resetting…" : "Sending…");
+  show("resetBtn", false);
   try {
+    // This device's own subscription first, so the test is of this device.
+    if (vapid) await within(25000, subscribe(fresh));
     const r = await post("confederate_subscribe", { test: true }, 15000);
-    text("testNote", r.sent > 0 ? "Sent. It should arrive in a few seconds." : "It didn't go through. Turn alerts on again.");
-    if (!r.sent && last) { last.push_ready = false; render(last); }
+    text("testNote", r.sent > 0 ? "Sent. It should arrive in a few seconds." : "It didn't go through.");
+    // Offered either way: sent and never arrived, or refused outright, the
+    // remedy is the same new subscription. If the server has dropped this
+    // one, the next poll says so and the page goes back to setting up.
+    show("resetBtn", true);
   } catch (e) {
-    text("testNote", "Couldn't send. Check your connection and tap again.");
+    text("testNote", fresh
+      ? "Couldn't reset alerts. Check your connection and tap again."
+      : "Couldn't send. Check your connection and tap again.");
+    show("resetBtn", true);
+    // Alerts switched off in Settings, or a reset that got as far as
+    // throwing the old subscription away: ask the device where it stands.
+    await checkMine();
+  } finally {
+    testing = false;
   }
-};
+}
+$("testBtn").onclick = () => sendTest(false);
+$("resetBtn").onclick = () => sendTest(true);
 
 // ---- He's in ----
 // One tap, final. Shown at once; the server refuses it outside the briefing.
@@ -420,8 +499,11 @@ if (!TOKEN) {
   // Keep a working subscription fresh. A phone that already said yes is
   // re-registered quietly on every visit, which also brings back a
   // subscription the server dropped.
-  if (CAN_PUSH && Notification.permission === "granted" && (!IOS || STANDALONE)) {
-    post("confederate_state").then((s) => { vapid = s.vapid_public_key; return vapid && subscribe(); }).catch(() => {});
+  if (PUSH_HERE && Notification.permission === "granted") {
+    post("confederate_state").then((s) => { vapid = s.vapid_public_key; return vapid && subscribe(); })
+      .catch(() => {}).then(checkMine);
+  } else {
+    checkMine();
   }
   if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
   document.addEventListener("visibilitychange", () => {
