@@ -80,6 +80,7 @@
            background:var(--ink); color:var(--paper); font:800 24px/1 var(--display); font-stretch:condensed;
            letter-spacing:1px; text-transform:uppercase; }
   .green i { width:14px; height:14px; border-radius:50%; background:#30D158; flex:none; }
+  .green small { display:block; margin-top:6px; font:600 12px/1 var(--mono); letter-spacing:1.2px; opacity:.7; }
   .green:active { opacity:.82; }
   .green[disabled] { opacity:.5; }
 
@@ -136,8 +137,8 @@
 
   <!-- The two controls, only while the father can hear them. -->
   <section id="act" class="field hidden">
-    <button class="green" id="in"><i aria-hidden="true"></i>He's in</button>
-    <p class="note" id="inNote">Shows the performer a green dot, so he can unmute.</p>
+    <button class="green" id="in"><i aria-hidden="true"></i><span>He's in<small>Hand him back</small></span></button>
+    <p class="note" id="inNote"></p>
   </section>
 
   <section id="test" class="field hidden">
@@ -171,9 +172,12 @@ const PUSH_HERE = CAN_PUSH && (!IOS || STANDALONE);
 let mine = null;
 const SLIDER_LABEL = "He's out: end the call";
 
+const IN_NOTE = "Puts him straight back on with the performer. You go quiet.";
+
 let last = null, sessionId = null, vapid = "", misses = 0;
-// The session a green dot was sent for. Shown at once and kept, so a poll
-// that left before the tap landed cannot flash the button back.
+// The session a hand-back is on its way for. Shown at once and kept until
+// the server has answered, so a poll that left before the tap landed cannot
+// flash the button back.
 let sentInFor = null, ending = false;
 
 // Every request has a deadline. On a phone network one can hang for a minute
@@ -218,9 +222,12 @@ function render(s) {
     sessionId = s.session_id; ending = false; resetKnob(); text("sliderLabel", SLIDER_LABEL);
     // A test alert's leftovers do not belong on the far side of a call.
     text("testNote", ""); show("resetBtn", false);
+    inNote(IN_NOTE, false);
   }
 
-  const inSent = s.outcome === "in" || (sentInFor && sentInFor === s.session_id);
+  // Handed back: the server says so. Handing back: tapped, no answer yet.
+  const handedBack = s.outcome === "in";
+  const handingBack = !handedBack && !!sentInFor && sentInFor === s.session_id;
   const live = !!s.session && s.status === "connected" && s.audio_state === "briefing";
   document.body.classList.toggle("live", live);
 
@@ -250,16 +257,18 @@ function render(s) {
       + (IOS && !STANDALONE ? " To check your alerts, open Standby from your Home Screen." : ""));
   }
 
-  if (live && !inSent && s.can_act) {
+  if (live && !handingBack && s.can_act) {
     only("objectField", "act", "drop");
-    return say("He can hear you", "Only him, not the room. Brief him. If he's in, tap He's in. If he won't play along, slide to end the call.");
+    return say("He can hear you", "Only him, not the room. Brief him. When he's in, tap He's in: that puts him back on with the performer. If he won't play along, slide to end the call.");
   }
   only("objectField");
-  if (live && inSent) return say("Green dot sent", "The performer can see it and will unmute. Keep him with you until then.");
+  if (live && handingBack) return say("Handing him back", "He can still hear you for a moment. Keep him with you until this says he can't.");
+  // A later briefing in the same call. The hand-back is once per call.
+  if (live) return say("He can hear you", "Only him, not the room. The performer has put him with you again and will take him back himself. Nothing to tap.");
   if (s.status === "pending") return say("Answer your phone", "It's ringing now. Once you pick up, nobody can hear you.");
   if (s.status === "ringing") return say("You're on, muted", "His phone is ringing. Nobody can hear you.");
-  if (inSent) return say("Done", "The performer has him. Stay quiet until the call ends.");
-  return say("Muted", "Nobody can hear you. When the performer mutes, the father will hear only you.");
+  if (handedBack) return say("He's back with the performer", "You're muted and nobody can hear you. Stay quiet until the call ends.");
+  return say("Muted", "Nobody can hear you. When the performer hands him over, he will hear only you.");
 }
 
 function renderSetup(elsewhere) {
@@ -432,8 +441,14 @@ async function sendTest(fresh) {
 $("testBtn").onclick = () => sendTest(false);
 $("resetBtn").onclick = () => sendTest(true);
 
-// ---- He's in ----
-// One tap, final. Shown at once; the server refuses it outside the briefing.
+// ---- He's in: hand him back ----
+// One tap, once per call, and it is the switch itself: the server puts the
+// father back on with the performer. Shown at once; the server refuses it
+// outside the briefing. A failure is said in red and the button comes back,
+// because until it works he is still the only one the father can hear.
+
+function inNote(value, alert) { text("inNote", value); $("inNote").classList.toggle("alert", !!alert); }
+inNote(IN_NOTE, false);
 
 $("in").onclick = async () => {
   if (!last || !last.session_id || sentInFor === last.session_id) return;
@@ -442,16 +457,31 @@ $("in").onclick = async () => {
   sentInFor = forSession;
   render(last);
   try {
-    await post("confederate_action", { action: "in" }, 10000);
+    await post("confederate_action", { action: "in" }, 12000);
+    // Kept until the next poll says where the call stands. It is cleared
+    // there, not here, so the button cannot flash back in between.
+    if (sessionId === forSession) settleHandBack(forSession);
   } catch (e) {
     if (sessionId !== forSession) return;
     sentInFor = null;
     render(last);
-    text("inNote", e.message === "409"
-      ? "Too late: the performer has already unmuted."
-      : "That didn't send. Tap again.");
+    if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
+    inNote(e.message === "409"
+      ? "The performer already has him back. Nothing more to do."
+      : "That didn't work: he can still hear you. Tap again.", e.message !== "409");
   }
 };
+
+// The server said yes. Give the polls a moment to show it, then stop
+// claiming a hand-back is on its way: if the call is somehow still his, the
+// button has to come back rather than leave him waiting on nothing.
+function settleHandBack(forSession) {
+  setTimeout(() => {
+    if (sentInFor !== forSession) return;
+    sentInFor = null;
+    if (last) render(last);
+  }, 2500);
+}
 
 // ---- He's out: slide to end ----
 // Slide, never a tap: he is holding the phone and gesturing while he talks,
