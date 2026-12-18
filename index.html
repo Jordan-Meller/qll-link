@@ -5,12 +5,12 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Standby">
+<meta name="apple-mobile-web-app-title" content="Assistant">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F0ECE2">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Standby</title>
+<title>Phone A Friend Assistant</title>
 <style>
   :root {
     --paper:#F0ECE2; --inset:#E7E2D5; --rule:#CFC7B6;
@@ -57,8 +57,6 @@
   ol.steps li { counter-increment:step; display:grid; grid-template-columns:28px 1fr; gap:var(--s3);
                 border-top:1px solid var(--rule); padding:var(--s4) 0; }
   ol.steps li::before { content:counter(step); font:700 13px/1.6 var(--mono); color:var(--ink3); }
-  ol.steps li.done { color:var(--ink3); }
-  ol.steps li.done::before { content:"\2713"; }
   ol.steps b { font-weight:650; }
   .glyph { display:inline-block; width:15px; height:18px; vertical-align:-3px; margin:0 2px; }
 
@@ -70,6 +68,8 @@
   .primary[disabled] { opacity:.45; }
   .quiet { min-height:44px; font:600 13px/1 var(--mono); letter-spacing:.6px; text-transform:uppercase;
            color:var(--ink2); text-decoration:underline; text-underline-offset:4px; }
+  .lead { margin:0 0 var(--s4); color:var(--ink2); }
+  #install .quiet { margin-top:var(--s4); }
   .note { margin:var(--s3) 0 0; font-size:15px; color:var(--ink2); min-height:1.45em; }
   .note.alert { color:var(--signal); }
 
@@ -104,7 +104,7 @@
 </style>
 </head><body class="booting">
   <header>
-    <div class="mast">Standby</div>
+    <div class="mast">Phone A Friend</div>
     <div class="who" id="who"></div>
   </header>
 
@@ -113,47 +113,56 @@
     <p id="sentence"></p>
   </section>
 
+  <!-- Opened in a browser tab on a phone: install first (Jordan, 2026-12-18).
+       On an iPhone alerts only reach a Home Screen web app. -->
+  <section id="install" class="hidden">
+    <ol class="steps" id="installIOS">
+      <li><div data-t="iosShare"></div></li>
+      <li><div data-t="iosAdd"></div></li>
+      <li><div data-t="openHome"></div></li>
+    </ol>
+    <div id="installAndroid">
+      <button class="primary hidden" id="installBtn" data-t="installBtn"></button>
+      <ol class="steps" id="androidSteps">
+        <li><div data-t="androidAdd"></div></li>
+        <li><div data-t="openHome"></div></li>
+      </ol>
+      <button class="quiet" id="skipInstall" data-t="skipInstall"></button>
+    </div>
+  </section>
+
   <!-- Chosen, but call alerts are not on yet. -->
   <section id="setup" class="hidden">
-    <ol class="steps">
-      <li id="stepHome"><div>
-        In Safari, tap Share
-        <svg class="glyph" viewBox="0 0 15 18" aria-hidden="true"><path d="M7.5 1v10M4 4.5 7.5 1 11 4.5M3.5 7.5H1.5v9.5h12V7.5h-2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>,
-        then <b>Add to Home Screen</b>. Open <b>Standby</b> from your Home Screen and carry on there.
-      </div></li>
-      <li id="stepAlerts"><div>
-        Tap below, then allow alerts when your phone asks.
-        <div style="margin-top:var(--s4)"><button class="primary" id="enable">Turn on call alerts</button></div>
-        <p class="note" id="enableNote"></p>
-      </div></li>
-    </ol>
+    <p class="lead" data-t="alertsStep"></p>
+    <button class="primary" id="enable" data-t="enable"></button>
+    <p class="note" id="enableNote"></p>
   </section>
 
   <!-- The force object, whenever this confederate is the one. -->
   <section id="objectField" class="field object hidden">
-    <div class="label">Force object</div>
+    <div class="label" data-t="objectLabel"></div>
     <div class="value empty" id="object"></div>
   </section>
 
   <!-- The two controls, only while the father can hear them. -->
   <section id="act" class="field hidden">
-    <button class="green" id="in"><i aria-hidden="true"></i><span>He's in<small>Hand him back</small></span></button>
+    <button class="green" id="in"><i aria-hidden="true"></i><span><span data-t="inBtn"></span><small data-t="inSmall"></small></span></button>
     <p class="note" id="inNote"></p>
   </section>
 
   <section id="test" class="field hidden">
-    <button class="quiet" id="testBtn">Send me a test alert</button>
+    <button class="quiet" id="testBtn" data-t="test"></button>
     <p class="note" id="testNote"></p>
-    <button class="quiet hidden" id="resetBtn">Didn't arrive? Reset alerts</button>
+    <button class="quiet hidden" id="resetBtn" data-t="reset"></button>
   </section>
 
   <div class="drop hidden" id="drop">
-    <div class="slider" id="slider" role="slider" aria-label="Slide to end the call" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-      <span id="sliderLabel">He's out: end the call</span><div class="knob" id="knob" aria-hidden="true">&times;</div>
+    <div class="slider" id="slider" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <span id="sliderLabel"></span><div class="knob" id="knob" aria-hidden="true">&times;</div>
     </div>
   </div>
 
-  <footer id="health"><i></i><span id="healthText">Connecting</span></footer>
+  <footer id="health"><i></i><span id="healthText"></span></footer>
 
 <script>
 const API = "https://jcchzfdjkvstsotoyyer.supabase.co/functions/v1";
@@ -164,33 +173,147 @@ const TOKEN = (() => {
   try { if (t) localStorage.setItem("paf.t", t); return t || localStorage.getItem("paf.t"); } catch (e) { return t; }
 })();
 const $ = (id) => document.getElementById(id);
-const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const ANDROID = /Android/i.test(navigator.userAgent);
+// An iPad asks for the desktop site and says it is a Mac with a touch
+// screen. Nothing that says Android is ever an iPhone.
+const IOS = !ANDROID && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 const STANDALONE = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
 const CAN_PUSH = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 // Alerts can be turned on from here: on an iPhone, only from the Home Screen copy.
 const PUSH_HERE = CAN_PUSH && (!IOS || STANDALONE);
 let mine = null;
-const SLIDER_LABEL = "He's out: end the call";
 
-const IN_NOTE = "Puts him straight back on with the performer. You go quiet.";
+// ---- Words ----
+// The performer's instructions language, which the server sends as "lang"
+// (performer_settings.data.page_language). Until the first answer: the last
+// one this page was told, else the browser's own.
+const SHARE = '<svg class="glyph" viewBox="0 0 15 18" aria-hidden="true"><path d="M7.5 1v10M4 4.5 7.5 1 11 4.5M3.5 7.5H1.5v9.5h12V7.5h-2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>';
+const WORDS = {
+  en: {
+    connecting: "Connecting", connected: "Connected", onCall: "On a call", reconnecting: "Reconnecting", notConnected: "Not connected",
+    installHead: "Add this page to your Home Screen",
+    installSentence: "It works from your Home Screen, like an app. That's where call alerts come from.",
+    iosShare: "Tap <b>Share</b> " + SHARE + " in Safari. If you can't see it, tap <b>•••</b> first.",
+    iosAdd: "Tap <b>Add to Home Screen</b>, then <b>Add</b>.",
+    androidAdd: "In Chrome, tap <b>⋮</b>, then <b>Add to Home screen</b> or <b>Install app</b>.",
+    openHome: "Open <b>Assistant</b> from your Home Screen.",
+    installBtn: "Install Assistant", skipInstall: "Continue in the browser",
+    notOnHead: "Not on tonight", notOnSentence: "The performer hasn't picked you for this show, so no call will come to you. Nothing to do.",
+    objectLabel: "Force object", objectNotSet: "Not set yet. The performer sets it in the app.",
+    onHead: "You're on tonight", onSentence: "Put your phone away. You'll get an alert when the call is coming. Answer it and stay quiet until this says he can hear you.",
+    hearHead: "He can hear you", hearSentence: "Only him, not the room. Brief him, then tap He's in.",
+    handingHead: "Handing him back", handingSentence: "He can still hear you for a moment. Keep him with you until this says he can't.",
+    againSentence: "Only him, not the room. The performer put him with you again and will take him back. Nothing to tap.",
+    pendingHead: "Answer your phone", pendingSentence: "It's ringing now. Once you pick up, nobody can hear you.",
+    ringingHead: "You're on, muted", ringingSentence: "His phone is ringing. Nobody can hear you.",
+    backHead: "He's back with the performer", backSentence: "You're muted and nobody can hear you. Stay quiet until the call ends.",
+    mutedHead: "Muted", mutedSentence: "Nobody can hear you. When the performer hands him over, he will hear only you.",
+    setupHere: "Not set up on this device", setupYet: "Not set up yet",
+    setupSentence: "Turn on call alerts, so you know when a call is coming without keeping this page open.",
+    alertsStep: "Tap below, then allow alerts when your phone asks.",
+    enable: "Turn on call alerts", turningOn: "Turning on…",
+    cantPush: "This browser can't do alerts. Open the link in Safari on an iPhone, or Chrome on Android.",
+    blockedIOS: "Alerts are blocked. Open Settings, then Notifications, then Assistant, and allow them.",
+    blockedOther: "Alerts are blocked for this site. Allow them in the browser's site settings, then reload.",
+    denied: "Alerts weren't allowed. Allow them when asked, or turn them on in Settings.",
+    enableFailed: "Couldn't turn alerts on. Check your connection and tap again.",
+    test: "Send me a test alert", reset: "Didn't arrive? Reset alerts", sending: "Sending…", resetting: "Resetting…",
+    sent: "Sent. It should arrive in a few seconds.", notThrough: "It didn't go through.",
+    sendFailed: "Couldn't send. Check your connection and tap again.", resetFailed: "Couldn't reset alerts. Check your connection and tap again.",
+    inBtn: "He's in", inSmall: "Hand him back", inNote: "Puts him straight back on with the performer. You go quiet.",
+    already: "The performer already has him back. Nothing more to do.", inFailed: "That didn't work: he can still hear you. Tap again.",
+    slider: "He's out: end the call", sliderAria: "Slide to end the call", ending: "Ending the call", tooLate: "Too late to end it", slideAgain: "Didn't go through: slide again",
+    cantHead: "Can't connect", cantSentence: "Check your signal. This page keeps trying on its own.",
+    revokedHead: "Link not active", revokedSentence: "The performer has turned this link off. Ask them for a new one.",
+    incompleteHead: "Link incomplete", incompleteSentence: "This link is missing its code. Ask the performer to send it again.",
+  },
+  fr: {
+    connecting: "Connexion", connected: "Connecté", onCall: "En appel", reconnecting: "Reconnexion", notConnected: "Non connecté",
+    installHead: "Ajoutez cette page à votre écran d'accueil",
+    installSentence: "Elle s'utilise depuis l'écran d'accueil, comme une app. C'est de là que viennent les alertes d'appel.",
+    iosShare: "Touchez <b>Partager</b> " + SHARE + " dans Safari. Si vous ne le voyez pas, touchez d'abord <b>•••</b>.",
+    iosAdd: "Touchez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.",
+    androidAdd: "Dans Chrome, touchez <b>⋮</b>, puis <b>Ajouter à l'écran d'accueil</b> ou <b>Installer l'application</b>.",
+    openHome: "Ouvrez <b>Assistant</b> depuis votre écran d'accueil.",
+    installBtn: "Installer Assistant", skipInstall: "Continuer dans le navigateur",
+    notOnHead: "Pas de service ce soir", notOnSentence: "L'artiste ne vous a pas choisi pour ce spectacle : aucun appel ne viendra. Rien à faire.",
+    objectLabel: "Objet forcé", objectNotSet: "Pas encore choisi. L'artiste le choisit dans l'app.",
+    onHead: "De service ce soir", onSentence: "Rangez votre téléphone. Une alerte vous préviendra quand l'appel arrive. Décrochez et restez silencieux jusqu'à ce que cette page dise qu'il vous entend.",
+    hearHead: "Il vous entend", hearSentence: "Lui seul, pas la salle. Briefez-le, puis touchez Il est partant.",
+    handingHead: "Retour à l'artiste", handingSentence: "Il vous entend encore un instant. Gardez-le avec vous jusqu'à ce que cette page dise le contraire.",
+    againSentence: "Lui seul, pas la salle. L'artiste vous l'a repassé et le reprendra lui-même. Rien à toucher.",
+    pendingHead: "Décrochez", pendingSentence: "Votre téléphone sonne. Une fois décroché, personne ne vous entend.",
+    ringingHead: "En ligne, micro coupé", ringingSentence: "Son téléphone sonne. Personne ne vous entend.",
+    backHead: "Il est revenu à l'artiste", backSentence: "Votre micro est coupé, personne ne vous entend. Restez silencieux jusqu'à la fin de l'appel.",
+    mutedHead: "Micro coupé", mutedSentence: "Personne ne vous entend. Quand l'artiste vous le passera, il n'entendra que vous.",
+    setupHere: "Pas configuré sur cet appareil", setupYet: "Pas encore configuré",
+    setupSentence: "Activez les alertes d'appel pour savoir quand un appel arrive sans garder cette page ouverte.",
+    alertsStep: "Touchez ci-dessous, puis autorisez les alertes quand votre téléphone le demande.",
+    enable: "Activer les alertes d'appel", turningOn: "Activation…",
+    cantPush: "Ce navigateur ne gère pas les alertes. Ouvrez le lien dans Safari sur iPhone, ou Chrome sur Android.",
+    blockedIOS: "Les alertes sont bloquées. Ouvrez Réglages, puis Notifications, puis Assistant, et autorisez-les.",
+    blockedOther: "Les alertes sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur, puis rechargez.",
+    denied: "Les alertes n'ont pas été autorisées. Autorisez-les quand on vous le demande, ou activez-les dans Réglages.",
+    enableFailed: "Impossible d'activer les alertes. Vérifiez votre connexion et touchez à nouveau.",
+    test: "M'envoyer une alerte de test", reset: "Rien reçu ? Réinitialiser les alertes", sending: "Envoi…", resetting: "Réinitialisation…",
+    sent: "Envoyée. Elle devrait arriver dans quelques secondes.", notThrough: "Elle n'est pas passée.",
+    sendFailed: "Envoi impossible. Vérifiez votre connexion et touchez à nouveau.", resetFailed: "Réinitialisation impossible. Vérifiez votre connexion et touchez à nouveau.",
+    inBtn: "Il est partant", inSmall: "Le rendre à l'artiste", inNote: "Le remet aussitôt avec l'artiste. Votre micro se coupe.",
+    already: "L'artiste l'a déjà récupéré. Plus rien à faire.", inFailed: "Ça n'a pas marché : il vous entend encore. Touchez à nouveau.",
+    slider: "Il refuse : raccrocher", sliderAria: "Glisser pour raccrocher", ending: "Fin de l'appel", tooLate: "Trop tard pour raccrocher", slideAgain: "Pas passé : glissez à nouveau",
+    cantHead: "Connexion impossible", cantSentence: "Vérifiez votre réseau. La page réessaie toute seule.",
+    revokedHead: "Lien désactivé", revokedSentence: "L'artiste a désactivé ce lien. Demandez-lui-en un nouveau.",
+    incompleteHead: "Lien incomplet", incompleteSentence: "Il manque le code de ce lien. Demandez à l'artiste de vous le renvoyer.",
+  },
+};
+let lang = (() => {
+  try { const l = localStorage.getItem("paf.lang"); if (l === "fr" || l === "en") return l; } catch (e) {}
+  return /^fr(-|_|$)/i.test(navigator.language || "") ? "fr" : "en";
+})();
+const W = (key) => WORDS[lang][key];
+
+// Every fixed label on the page, in the current language. Written only when
+// the language changes, so nothing a poll touches flickers.
+let languageApplied = false;
+function applyLanguage(next) {
+  if (next !== "fr" && next !== "en") return;
+  const changed = next !== lang;
+  // Every poll brings "lang". Rewritten on each one, the slider's "Didn't
+  // go through: slide again" was gone a tenth of a second after it showed.
+  if (!changed && languageApplied) return;
+  languageApplied = true;
+  lang = next;
+  try { localStorage.setItem("paf.lang", lang); } catch (e) {}
+  document.documentElement.lang = lang;
+  document.querySelectorAll("[data-t]").forEach((el) => { el.innerHTML = W(el.dataset.t); });
+  $("slider").setAttribute("aria-label", W("sliderAria"));
+  if (!ending) text("sliderLabel", W("slider"));
+  const k = $("health").dataset.k;
+  if (k) text("healthText", W(k));
+  if (changed) { inNote(W("inNote"), false); text("testNote", ""); show("resetBtn", false); }
+}
 
 let last = null, sessionId = null, vapid = "", misses = 0;
 // The session a hand-back is on its way for. Shown at once and kept until
 // the server has answered, so a poll that left before the tap landed cannot
 // flash the button back.
-let sentInFor = null, ending = false;
+let sentInFor = null, sentLeftBriefing = false, ending = false;
+// Android only: the browser's own install prompt, when it offers one, and
+// whether the confederate chose to carry on in the tab instead.
+let installPrompt = null, skippedInstall = false;
+try { skippedInstall = localStorage.getItem("paf.skip") === "1"; } catch (e) {}
 
 // Every request has a deadline. On a phone network one can hang for a minute
 // without failing, and the next poll is only sent once this one settles: the
 // page would sit on "muted" through the whole of a briefing.
-async function post(fn, body, ms) {
-  const ctl = new AbortController();
+async function post(fn, body, ms, outer) {
+  const ctl = outer || new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms || 6000);
   try {
     const res = await fetch(API + "/" + fn, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify(Object.assign({ token: TOKEN }, body || {})),
-      signal: ctl.signal,
+      signal: ctl.signal, cache: "no-store",
     });
     if (!res.ok) throw new Error(String(res.status));
     return await res.json();
@@ -207,37 +330,64 @@ function say(head, sentence, alert) {
   $("headline").classList.toggle("alert", !!alert);
 }
 function only(...ids) {
-  ["setup", "objectField", "act", "test", "drop"].forEach((id) => show(id, ids.includes(id)));
+  ["install", "setup", "objectField", "act", "test", "drop"].forEach((id) => show(id, ids.includes(id)));
 }
 
 // ---- Rendering ----
 
+// A phone browser tab, before any call: install first. Never during a call,
+// where the controls matter more than where the page is open.
+function needsInstall(s) {
+  if (STANDALONE || (s && s.session)) return false;
+  if (IOS) return true;
+  return ANDROID && !skippedInstall;
+}
+
 function render(s) {
+  if (!s) return;
   last = s;
   document.body.classList.remove("booting");
+  if (s.lang) applyLanguage(s.lang);
   vapid = s.vapid_public_key || vapid;
   text("who", s.name || "");
 
   if (s.session_id !== sessionId) {
-    sessionId = s.session_id; ending = false; resetKnob(); text("sliderLabel", SLIDER_LABEL);
+    sessionId = s.session_id; ending = false; resetKnob(); text("sliderLabel", W("slider"));
     // A test alert's leftovers do not belong on the far side of a call.
     text("testNote", ""); show("resetBtn", false);
-    inNote(IN_NOTE, false);
+    inNote(W("inNote"), false);
   }
 
   // Handed back: the server says so. Handing back: tapped, no answer yet.
   const handedBack = s.outcome === "in";
+  // The server moves the row off the briefing first and puts it back if a
+  // Twilio step fails. Back on the briefing after leaving it, the hand-back
+  // did not happen, whether or not its reply ever reaches this page.
+  if (sentInFor && sentInFor === s.session_id && !handedBack) {
+    const briefingNow = s.status === "connected" && s.audio_state === "briefing";
+    if (!briefingNow) sentLeftBriefing = true;
+    else if (sentLeftBriefing) { sentInFor = null; sentLeftBriefing = false; inNote(W("inFailed"), true); }
+  }
   const handingBack = !handedBack && !!sentInFor && sentInFor === s.session_id;
   const live = !!s.session && s.status === "connected" && s.audio_state === "briefing";
   document.body.classList.toggle("live", live);
 
+  if (needsInstall(s)) {
+    only("install");
+    show("installIOS", IOS);
+    show("installAndroid", !IOS);
+    show("installBtn", !!installPrompt);
+    show("androidSteps", !installPrompt);
+    return say(W("installHead"), W("installSentence"));
+  }
+
   if (!s.chosen) {
     only();
-    return say("Not on tonight", "The performer hasn't picked you for this show, so no call will come to you. Nothing to do.");
+    return say(W("notOnHead"), W("notOnSentence"));
   }
 
   const obj = $("object");
-  text("object", s.object || "Not set yet. The performer sets it in the app.");
+  text("object", s.object || W("objectNotSet"));
   obj.classList.toggle("empty", !s.object);
 
   if (!s.session) {
@@ -252,46 +402,39 @@ function render(s) {
     const ready = PUSH_HERE && mine !== null ? (mine && s.push_ready) : s.push_ready;
     if (!ready) { only("setup"); return renderSetup(s.push_ready); }
     only("objectField", ...(PUSH_HERE ? ["test"] : []));
-    return say("You're on tonight", "Put your phone away. You'll get an alert when the call is coming. Answer it and stay quiet until this says he can hear you."
-      // In a Safari tab an iPhone cannot say whether its alerts are on.
-      + (IOS && !STANDALONE ? " To check your alerts, open Standby from your Home Screen." : ""));
+    return say(W("onHead"), W("onSentence"));
   }
 
   if (live && !handingBack && s.can_act) {
     only("objectField", "act", "drop");
-    return say("He can hear you", "Only him, not the room. Brief him. When he's in, tap He's in: that puts him back on with the performer. If he won't play along, slide to end the call.");
+    return say(W("hearHead"), W("hearSentence"));
   }
   only("objectField");
-  if (live && handingBack) return say("Handing him back", "He can still hear you for a moment. Keep him with you until this says he can't.");
+  if (live && handingBack) return say(W("handingHead"), W("handingSentence"));
+  // The server moves the row off the briefing about a second before it
+  // writes that he is back. In between, this is still the hand-back, not
+  // "muted".
+  if (handingBack && s.status === "connected") return say(W("handingHead"), W("handingSentence"));
   // A later briefing in the same call. The hand-back is once per call.
-  if (live) return say("He can hear you", "Only him, not the room. The performer has put him with you again and will take him back himself. Nothing to tap.");
-  if (s.status === "pending") return say("Answer your phone", "It's ringing now. Once you pick up, nobody can hear you.");
-  if (s.status === "ringing") return say("You're on, muted", "His phone is ringing. Nobody can hear you.");
-  if (handedBack) return say("He's back with the performer", "You're muted and nobody can hear you. Stay quiet until the call ends.");
-  return say("Muted", "Nobody can hear you. When the performer hands him over, he will hear only you.");
+  if (live) return say(W("hearHead"), W("againSentence"));
+  if (s.status === "pending") return say(W("pendingHead"), W("pendingSentence"));
+  if (s.status === "ringing") return say(W("ringingHead"), W("ringingSentence"));
+  if (handedBack) return say(W("backHead"), W("backSentence"));
+  return say(W("mutedHead"), W("mutedSentence"));
 }
 
 function renderSetup(elsewhere) {
-  say(elsewhere ? "Not set up on this device" : "Not set up yet",
-      "Turn on call alerts, so you know when a call is coming without keeping this page open.", true);
-  const needsHome = IOS && !STANDALONE;
-  show("stepHome", IOS);
-  $("stepHome").classList.toggle("done", IOS && STANDALONE);
+  say(elsewhere ? W("setupHere") : W("setupYet"), W("setupSentence"), true);
   const note = $("enableNote");
   if (note.classList.contains("alert")) return;
-  if (needsHome) {
+  if (!CAN_PUSH) {
     $("enable").disabled = true;
-    text("enableNote", "Do step 1 first. On iPhone, alerts only work from the Home Screen.");
-  } else if (!CAN_PUSH) {
-    $("enable").disabled = true;
-    text("enableNote", "This browser can't do alerts. Open the link in Safari on an iPhone, or Chrome on Android.");
+    text("enableNote", W("cantPush"));
   } else if (enabling) {
     // Mid-tap: the handler owns the button and its note until it is done.
   } else if (Notification.permission === "denied") {
     $("enable").disabled = false;
-    text("enableNote", IOS
-      ? "Alerts are blocked. Open Settings, then Notifications, then Standby, and allow them."
-      : "Alerts are blocked for this site. Allow them in the browser's site settings, then reload.");
+    text("enableNote", IOS ? W("blockedIOS") : W("blockedOther"));
   } else {
     // Live again every time this is shown: it is shown again whenever the
     // server loses the subscription, and a button left disabled by the last
@@ -301,41 +444,109 @@ function renderSetup(elsewhere) {
   }
 }
 
-function health(ok, value) { $("health").classList.toggle("bad", !ok); text("healthText", value); }
+function health(ok, key) { $("health").classList.toggle("bad", !ok); $("health").dataset.k = key; text("healthText", W(key)); }
 
 // ---- Polling ----
+// Fast on a call, where every change has to show at once; brisk otherwise.
+// One request at a time, and asked for again at once whenever the page comes
+// back to the front, the network comes back, or a tap has just landed:
+// waiting out a timer the browser throttled in the background was seconds of
+// a stale screen.
+
+let pollTimer = null, polling = false, pollAgain = false, pollStarted = 0, pollCtl = null;
+function interval() {
+  if (last && last.session) return 400;
+  return document.hidden ? 5000 : 1500;
+}
+function schedule(ms) { clearTimeout(pollTimer); pollTimer = setTimeout(poll, ms); }
+function pollNow() {
+  if (!polling) return schedule(0);
+  pollAgain = true;
+}
+// Back from the background with a request still out: on a phone that one
+// may never answer, and the page would show the old state until its
+// deadline. Let it go and ask again. Only on coming back, never after a
+// tap: on a slow link, aborting every poll a tap overlaps starved them all.
+let selfAborted = false;
+function wake() {
+  if (polling && pollCtl && Date.now() - pollStarted > 1000) { selfAborted = true; pollCtl.abort(); }
+  pollNow();
+}
 
 async function poll() {
+  if (polling) { pollAgain = true; return; }
+  polling = true;
+  clearTimeout(pollTimer);
+  pollStarted = Date.now();
+  pollCtl = new AbortController();
   try {
-    const s = await post("confederate_state");
+    const s = await post("confederate_state", null, 6000, pollCtl);
     misses = 0;
-    health(true, s.session ? "On a call" : "Connected");
+    selfAborted = false;
     render(s);
+    health(true, s.session ? "onCall" : "connected");
   } catch (e) {
-    if (e.message === "403") return revoked();
+    if (e.message === "403") { polling = false; pollCtl = null; return revoked(); }
+    // Let go on purpose is not the network failing.
+    if (selfAborted) { selfAborted = false; polling = false; pollCtl = null; pollAgain = false; return schedule(0); }
     // Two misses before saying anything: one dropped poll on a phone network
     // is normal, and flashing a warning every time is just noise.
     if (++misses > 2) {
-      health(false, "Reconnecting");
+      health(false, "reconnecting");
       // Never answered at all: say so. Without this the page stayed blank
       // under its masthead for as long as the connection was down.
       if (document.body.classList.contains("booting")) {
         document.body.classList.remove("booting");
         only();
-        say("Can't connect", "Check your signal. This page keeps trying on its own.", true);
+        say(W("cantHead"), W("cantSentence"), true);
       }
     }
   }
-  // Fast on a call, where a tap has to show; gentle otherwise.
-  setTimeout(poll, last && last.session ? 700 : 3000);
+  polling = false;
+  pollCtl = null;
+  if (pollAgain) { pollAgain = false; schedule(0); } else { schedule(interval()); }
 }
 
+// Stopped. With no last answer nothing can paint the old screen back over
+// this one (the install prompt, a hand-back settling), and only coming
+// back to the front asks again, in case the link was restored.
 function revoked() {
+  last = null;
+  clearTimeout(pollTimer);
   document.body.classList.remove("booting", "live");
   only();
-  say("Link not active", "The performer has turned this link off. Ask them for a new one.", true);
-  health(false, "Not connected");
+  say(W("revokedHead"), W("revokedSentence"), true);
+  health(false, "notConnected");
 }
+
+// ---- Install ----
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  if (last) render(last);
+});
+$("installBtn").onclick = async () => {
+  if (!installPrompt) return;
+  const prompt = installPrompt;
+  installPrompt = null;
+  try {
+    await prompt.prompt();
+    const choice = await prompt.userChoice;
+    // Installed: this tab has done its job. The Home Screen copy opens
+    // standalone and never asks.
+    if (choice && choice.outcome === "accepted") {
+      skippedInstall = true;
+      try { localStorage.setItem("paf.skip", "1"); } catch (e) {}
+    }
+  } catch (e) {}
+  if (last) render(last);
+};
+$("skipInstall").onclick = () => {
+  skippedInstall = true;
+  try { localStorage.setItem("paf.skip", "1"); } catch (e) {}
+  if (last) render(last);
+};
 
 // ---- Call alerts ----
 
@@ -385,7 +596,7 @@ $("enable").onclick = async () => {
   const note = $("enableNote");
   note.classList.remove("alert");
   $("enable").disabled = true;
-  text("enableNote", "Turning on…");
+  text("enableNote", W("turningOn"));
   try {
     // Asked here, on the tap, and nowhere else: iOS refuses a permission
     // prompt that does not come from a user gesture.
@@ -400,42 +611,40 @@ $("enable").onclick = async () => {
     if (last) last.push_ready = true;
   } catch (e) {
     note.classList.add("alert");
-    text("enableNote", e.message === "denied"
-      ? "Alerts weren't allowed. Allow them when asked, or turn them on in Settings."
-      : "Couldn't turn alerts on. Check your connection and tap again.");
+    text("enableNote", e.message === "denied" ? W("denied") : W("enableFailed"));
   } finally {
     enabling = false;
     $("enable").disabled = false;
     if (last) render(last);
     // What the device says now, whichever way that went.
     checkMine();
+    pollNow();
   }
 };
 
 async function sendTest(fresh) {
   if (testing) return;
   testing = true;
-  text("testNote", fresh ? "Resetting…" : "Sending…");
+  text("testNote", fresh ? W("resetting") : W("sending"));
   show("resetBtn", false);
   try {
     // This device's own subscription first, so the test is of this device.
     if (vapid) await within(25000, subscribe(fresh));
     const r = await post("confederate_subscribe", { test: true }, 15000);
-    text("testNote", r.sent > 0 ? "Sent. It should arrive in a few seconds." : "It didn't go through.");
+    text("testNote", r.sent > 0 ? W("sent") : W("notThrough"));
     // Offered either way: sent and never arrived, or refused outright, the
     // remedy is the same new subscription. If the server has dropped this
     // one, the next poll says so and the page goes back to setting up.
     show("resetBtn", true);
   } catch (e) {
-    text("testNote", fresh
-      ? "Couldn't reset alerts. Check your connection and tap again."
-      : "Couldn't send. Check your connection and tap again.");
+    text("testNote", fresh ? W("resetFailed") : W("sendFailed"));
     show("resetBtn", true);
     // Alerts switched off in Settings, or a reset that got as far as
     // throwing the old subscription away: ask the device where it stands.
     await checkMine();
   } finally {
     testing = false;
+    pollNow();
   }
 }
 $("testBtn").onclick = () => sendTest(false);
@@ -448,27 +657,27 @@ $("resetBtn").onclick = () => sendTest(true);
 // because until it works he is still the only one the father can hear.
 
 function inNote(value, alert) { text("inNote", value); $("inNote").classList.toggle("alert", !!alert); }
-inNote(IN_NOTE, false);
 
 $("in").onclick = async () => {
   if (!last || !last.session_id || sentInFor === last.session_id) return;
   const forSession = last.session_id;
   if (navigator.vibrate) navigator.vibrate(30);
   sentInFor = forSession;
+  sentLeftBriefing = false;
   render(last);
   try {
     await post("confederate_action", { action: "in" }, 12000);
     // Kept until the next poll says where the call stands. It is cleared
     // there, not here, so the button cannot flash back in between.
     if (sessionId === forSession) settleHandBack(forSession);
+    pollNow();
   } catch (e) {
     if (sessionId !== forSession) return;
     sentInFor = null;
     render(last);
     if (navigator.vibrate) navigator.vibrate([60, 60, 60]);
-    inNote(e.message === "409"
-      ? "The performer already has him back. Nothing more to do."
-      : "That didn't work: he can still hear you. Tap again.", e.message !== "409");
+    inNote(e.message === "409" ? W("already") : W("inFailed"), e.message !== "409");
+    pollNow();
   }
 };
 
@@ -508,10 +717,11 @@ async function release() {
     ending = true;
     knob.style.transform = "translateX(" + travel() + "px)";
     slider.setAttribute("aria-valuenow", "100");
-    text("sliderLabel", "Ending the call");
+    text("sliderLabel", W("ending"));
     if (navigator.vibrate) navigator.vibrate(120);
     try { await post("confederate_action", { action: "drop" }, 20000); }
-    catch (e) { ending = false; resetKnob(); text("sliderLabel", e.message === "409" ? "Too late to end it" : "Didn't go through: slide again"); }
+    catch (e) { ending = false; resetKnob(); text("sliderLabel", e.message === "409" ? W("tooLate") : W("slideAgain")); }
+    pollNow();
   } else {
     knob.style.transition = "transform .2s ease-out"; resetKnob();
   }
@@ -521,10 +731,12 @@ knob.addEventListener("pointercancel", release);
 
 // ---- Start ----
 
+applyLanguage(lang);
+health(true, "connecting");
 if (!TOKEN) {
   document.body.classList.remove("booting");
-  say("Link incomplete", "This link is missing its code. Ask the performer to send it again.", true);
-  health(false, "Not connected");
+  say(W("incompleteHead"), W("incompleteSentence"), true);
+  health(false, "notConnected");
 } else {
   // Keep a working subscription fresh. A phone that already said yes is
   // re-registered quietly on every visit, which also brings back a
@@ -539,7 +751,11 @@ if (!TOKEN) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;
     if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {});
+    wake();
   });
+  window.addEventListener("pageshow", wake);
+  window.addEventListener("focus", wake);
+  window.addEventListener("online", wake);
   poll();
 }
 </script>
