@@ -1,6 +1,6 @@
 {
-  "name": "Phone A Friend Assistant",
-  "short_name": "Assistant",
+  "name": "Phone A Friend",
+  "short_name": "Phone A Friend",
   "display": "standalone",
   "background_color": "#F0ECE2",
   "theme_color": "#F0ECE2",
