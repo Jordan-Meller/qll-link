@@ -14,7 +14,7 @@
 <style>
   :root {
     --paper:#F0ECE2; --inset:#E7E2D5; --rule:#CFC7B6;
-    --ink:#1C1814; --ink2:#6E675C; --ink3:#9A9284; --signal:#B23A28;
+    --ink:#1C1814; --ink2:#554E44; --ink3:#6A6357; --signal:#B23A28;
     --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px;
     --gutter:22px;
     --display: -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif;
@@ -38,11 +38,16 @@
      it then takes back. */
   body.booting > :not(header) { visibility:hidden; }
 
-  header { display:flex; align-items:baseline; justify-content:space-between; gap:var(--s3);
-           padding:var(--s2) 0 var(--s3); border-bottom:2px solid var(--ink); }
-  .mast { font:800 22px/1 var(--display); font-stretch:condensed; letter-spacing:.6px; text-transform:uppercase; }
-  .who  { font:600 12px/1 var(--mono); letter-spacing:1px; text-transform:uppercase; color:var(--ink2);
+  /* Whose page this is, stamped beside the title in the icon's tilted frame
+     (Jordan, 2026-12-29). In ink: red here only ever means "not cleared".
+     A name too long to sit beside the title goes under it, never over it. */
+  header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--s3) var(--s4);
+           min-height:64px; padding:var(--s2) 0 var(--s4); border-bottom:2px solid var(--ink); }
+  .mast { white-space:nowrap; font:800 22px/1 var(--display); font-stretch:condensed; letter-spacing:.6px; text-transform:uppercase; }
+  .who  { max-width:100%; margin-left:auto; padding:6px 10px; border:2px solid var(--ink); transform:rotate(-2deg);
+          font:800 19px/1.15 var(--display); font-stretch:condensed; letter-spacing:.8px; text-transform:uppercase;
           overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .who:empty { display:none; }
 
   .status { padding:var(--s6) 0 var(--s5); }
   .status h1 { margin:0; font:800 40px/1.02 var(--display); font-stretch:condensed; letter-spacing:.4px;
@@ -349,7 +354,11 @@ function render(s) {
   document.body.classList.remove("booting");
   if (s.lang) applyLanguage(s.lang);
   vapid = s.vapid_public_key || vapid;
-  text("who", s.name || "");
+  text("who", (s.name || "").trim());
+  // The tab says whose it is too. The Home Screen name stays "Phone A
+  // Friend": the install steps and the alert settings call it that.
+  const title = $("who").textContent ? $("who").textContent + " · Phone A Friend" : "Phone A Friend";
+  if (document.title !== title) document.title = title;
 
   if (s.session_id !== sessionId) {
     sessionId = s.session_id; ending = false; resetKnob(); text("sliderLabel", W("slider"));
