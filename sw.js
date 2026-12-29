@@ -14,10 +14,15 @@ self.addEventListener("push", (e) => {
 
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || self.registration.scope;
+  const scope = self.registration.scope;
+  const token = (u) => new URL(u, scope).searchParams.get("t");
+  const t = token((e.notification.data && e.notification.data.url) || scope);
+  const url = t ? scope + "?t=" + encodeURIComponent(t) : scope;
   e.waitUntil((async () => {
     const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const c of open) {
+      const theirs = token(c.url);
+      if (!c.url.startsWith(scope) || (t && theirs && theirs !== t)) continue;
       if ("focus" in c) { await c.focus(); return; }
     }
     await self.clients.openWindow(url);
