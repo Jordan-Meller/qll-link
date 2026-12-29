@@ -8,7 +8,6 @@
 <meta name="apple-mobile-web-app-title" content="Phone A Friend">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#F0ECE2">
-<link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>Phone A Friend</title>
 <style>
@@ -38,8 +37,8 @@
      it then takes back. */
   body.booting > :not(header) { visibility:hidden; }
 
-  /* Whose page this is, stamped beside the title in the icon's tilted frame
-     (Jordan, 2026-12-29). In ink: red here only ever means "not cleared".
+  /* Which performer this page is for, stamped beside the title in the icon's
+     tilted frame: an assistant may work for more than one (Jordan, 2026-12-29). In ink: red here only ever means "not cleared".
      A name too long to sit beside the title goes under it, never over it. */
   header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:var(--s3) var(--s4);
            min-height:64px; padding:var(--s2) 0 var(--s4); border-bottom:2px solid var(--ink); }
@@ -124,7 +123,7 @@
     <ol class="steps" id="installIOS">
       <li><div data-t="iosShare"></div></li>
       <li><div data-t="iosAdd"></div></li>
-      <li><div data-t="openHome"></div></li>
+      <li><div data-t="iosOpen"></div></li>
     </ol>
     <div id="installAndroid">
       <button class="primary hidden" id="installBtn" data-t="installBtn"></button>
@@ -170,6 +169,7 @@
   <footer id="health"><i></i><span id="healthText"></span></footer>
 
 <script>
+const MANIFEST = {"name":"Phone A Friend","short_name":"Phone A Friend","display":"standalone","background_color":"#F0ECE2","theme_color":"#F0ECE2","icons":[{"src":"icon-180.png","sizes":"180x180","type":"image/png"},{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]};
 const API = "https://jcchzfdjkvstsotoyyer.supabase.co/functions/v1";
 // From the URL first. Kept as a fallback, in case a Home Screen copy ever
 // opens without its query string.
@@ -199,9 +199,10 @@ const WORDS = {
     installHead: "Add this page to your Home Screen",
     installSentence: "It works from your Home Screen, like an app. That's where call alerts come from.",
     iosShare: "Tap <b>Share</b> " + SHARE + " in Safari. If you can't see it, tap <b>•••</b> first.",
-    iosAdd: "Tap <b>Add to Home Screen</b>, then <b>Add</b>.",
+    iosAdd: "Tap <b>Add to Home Screen</b>, then <b>Add</b>. If you can't see it, tap <b>View More</b> first.",
     androidAdd: "In Chrome, tap <b>⋮</b>, then <b>Add to Home screen</b> or <b>Install app</b>.",
     openHome: "Open <b>Phone A Friend</b> from your Home Screen.",
+    iosOpen: "Open <b class=\"app\"></b> from your Home Screen.",
     installBtn: "Install Phone A Friend", skipInstall: "Continue in the browser",
     notOnHead: "Not on tonight", notOnSentence: "The performer hasn't picked you for this show, so no call will come to you. Nothing to do.",
     objectLabel: "Force object", objectNotSet: "Not set yet. The performer sets it in the app.",
@@ -218,7 +219,7 @@ const WORDS = {
     alertsStep: "Tap below, then allow alerts when your phone asks.",
     enable: "Turn on call alerts", turningOn: "Turning on…",
     cantPush: "This browser can't do alerts. Open the link in Safari on an iPhone, or Chrome on Android.",
-    blockedIOS: "Alerts are blocked. Open Settings, then Notifications, then Phone A Friend, and allow them.",
+    blockedIOS: "Alerts are blocked. Open Settings, then Notifications, find this app by its Home Screen name, and allow them.",
     blockedOther: "Alerts are blocked for this site. Allow them in the browser's site settings, then reload.",
     denied: "Alerts weren't allowed. Allow them when asked, or turn them on in Settings.",
     enableFailed: "Couldn't turn alerts on. Check your connection and tap again.",
@@ -237,9 +238,10 @@ const WORDS = {
     installHead: "Ajoutez cette page à votre écran d'accueil",
     installSentence: "Elle s'utilise depuis l'écran d'accueil, comme une app. C'est de là que viennent les alertes d'appel.",
     iosShare: "Touchez <b>Partager</b> " + SHARE + " dans Safari. Si vous ne le voyez pas, touchez d'abord <b>•••</b>.",
-    iosAdd: "Touchez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>.",
+    iosAdd: "Touchez <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>. Si vous ne le voyez pas, touchez d'abord la flèche vers le bas.",
     androidAdd: "Dans Chrome, touchez <b>⋮</b>, puis <b>Ajouter à l'écran d'accueil</b> ou <b>Installer l'application</b>.",
     openHome: "Ouvrez <b>Phone A Friend</b> depuis votre écran d'accueil.",
+    iosOpen: "Ouvrez <b class=\"app\"></b> depuis votre écran d'accueil.",
     installBtn: "Installer Phone A Friend", skipInstall: "Continuer dans le navigateur",
     notOnHead: "Pas de service ce soir", notOnSentence: "L'artiste ne vous a pas choisi pour ce spectacle : aucun appel ne viendra. Rien à faire.",
     objectLabel: "Objet forcé", objectNotSet: "Pas encore choisi. L'artiste le choisit dans l'app.",
@@ -256,7 +258,7 @@ const WORDS = {
     alertsStep: "Touchez ci-dessous, puis autorisez les alertes quand votre téléphone le demande.",
     enable: "Activer les alertes d'appel", turningOn: "Activation…",
     cantPush: "Ce navigateur ne gère pas les alertes. Ouvrez le lien dans Safari sur iPhone, ou Chrome sur Android.",
-    blockedIOS: "Les alertes sont bloquées. Ouvrez Réglages, puis Notifications, puis Phone A Friend, et autorisez-les.",
+    blockedIOS: "Les alertes sont bloquées. Ouvrez Réglages, puis Notifications, cherchez cette app par son nom sur l'écran d'accueil, et autorisez-les.",
     blockedOther: "Les alertes sont bloquées pour ce site. Autorisez-les dans les réglages du navigateur, puis rechargez.",
     denied: "Les alertes n'ont pas été autorisées. Autorisez-les quand on vous le demande, ou activez-les dans Réglages.",
     enableFailed: "Impossible d'activer les alertes. Vérifiez votre connexion et touchez à nouveau.",
@@ -291,11 +293,53 @@ function applyLanguage(next) {
   try { localStorage.setItem("paf.lang", lang); } catch (e) {}
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-t]").forEach((el) => { el.innerHTML = W(el.dataset.t); });
+  nameApp();
   $("slider").setAttribute("aria-label", W("sliderAria"));
   if (!ending) text("sliderLabel", W("slider"));
   const k = $("health").dataset.k;
   if (k) text("healthText", W(k));
   if (changed) { inNote(W("inNote"), false); text("testNote", ""); show("resetBtn", false); }
+}
+
+// Which performer this page is for. The stamp, the tab, and the name an
+// iPhone gives the page on the Home Screen: two performers' pages have the
+// same icon, so the name under it has to be theirs. Always as text, never as
+// HTML.
+//
+// Safari takes that name from the manifest, over the meta tag, and reads
+// only the first manifest it finds: changing the link afterwards did nothing
+// (both seen in the simulator, iOS 26.2). So there is no manifest link in the
+// HTML. An iPhone gets one with the performer's name once that is known;
+// everything else gets the file at once, since Chrome ties an installed app
+// to its manifest.
+let performer = null;
+function setManifest(href) {
+  let link = document.querySelector('link[rel="manifest"]');
+  if (link) { link.href = href; return; }
+  link = document.createElement("link");
+  link.rel = "manifest";
+  link.href = href;
+  document.head.appendChild(link);
+}
+if (!IOS) setManifest("manifest.json");
+function nameApp() {
+  document.querySelectorAll(".app").forEach((el) => { el.textContent = performer || "Phone A Friend"; });
+}
+function manifestFor(name) {
+  const at = (file) => new URL(file, location.href).href;
+  return "data:application/manifest+json," + encodeURIComponent(JSON.stringify(Object.assign({}, MANIFEST, {
+    name: name, short_name: name,
+    icons: MANIFEST.icons.map((i) => Object.assign({}, i, { src: at(i.src) })),
+  })));
+}
+function showPerformer(name) {
+  if (name === performer) return;
+  performer = name;
+  text("who", name);
+  document.title = name ? name + " · Phone A Friend" : "Phone A Friend";
+  document.querySelector('meta[name="apple-mobile-web-app-title"]').content = name || "Phone A Friend";
+  if (IOS) setManifest(name ? manifestFor(name) : "manifest.json");
+  nameApp();
 }
 
 let last = null, sessionId = null, vapid = "", misses = 0;
@@ -354,11 +398,7 @@ function render(s) {
   document.body.classList.remove("booting");
   if (s.lang) applyLanguage(s.lang);
   vapid = s.vapid_public_key || vapid;
-  text("who", (s.name || "").trim());
-  // The tab says whose it is too. The Home Screen name stays "Phone A
-  // Friend": the install steps and the alert settings call it that.
-  const title = $("who").textContent ? $("who").textContent + " · Phone A Friend" : "Phone A Friend";
-  if (document.title !== title) document.title = title;
+  showPerformer(s.performer || "");
 
   if (s.session_id !== sessionId) {
     sessionId = s.session_id; ending = false; resetKnob(); text("sliderLabel", W("slider"));
